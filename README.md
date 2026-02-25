@@ -1,26 +1,26 @@
-# 📚 توثيق شامل: تدفق الدفع من السلة حتى النجاح
+# 📚 Complete Documentation: Payment Flow from Cart to Success
 ## Flutter E-Commerce - WooCommerce Integration
 
 ---
 
-## 📋 جدول المحتويات
+## 📋 Table of Contents
 
-- [نظرة عامة على البنية](#-نظرة-عامة-على-البنية)
-- [المرحلة 1: إضافة المنتج للسلة](#-المرحلة-1-إضافة-المنتج-للسلة)
-- [المرحلة 2: عملية Checkout](#-المرحلة-2-عملية-checkout)
-- [المرحلة 3: اختيار طريقة الدفع](#-المرحلة-3-اختيار-طريقة-الدفع)
-- [المرحلة 4: إنشاء الطلب](#-المرحلة-4-إنشاء-الطلب)
-- [المرحلة 5: الحصول على رابط الدفع](#-المرحلة-5-الحصول-على-رابط-الدفع)
-- [المرحلة 6: WebView والدفع](#-المرحلة-6-webview-والدفع)
-- [المرحلة 7: اكتشاف نجاح الدفع](#-المرحلة-7-اكتشاف-نجاح-الدفع)
-- [إضافة طريقة دفع جديدة (Paymob مثال)](#-إضافة-طريقة-دفع-جديدة-paymob-مثال)
-- [API Endpoints المرجعية](#-api-endpoints-المرجعية)
+- [Architecture Overview](#-architecture-overview)
+- [Phase 1: Adding Product to Cart](#-phase-1-adding-product-to-cart)
+- [Phase 2: Checkout Process](#-phase-2-checkout-process)
+- [Phase 3: Payment Method Selection](#-phase-3-payment-method-selection)
+- [Phase 4: Order Creation](#-phase-4-order-creation)
+- [Phase 5: Getting Payment URL](#-phase-5-getting-payment-url)
+- [Phase 6: WebView and Payment](#-phase-6-webview-and-payment)
+- [Phase 7: Payment Success Detection](#-phase-7-payment-success-detection)
+- [Adding New Payment Method (Paymob Example)](#-adding-new-payment-method-paymob-example)
+- [API Endpoints Reference](#-api-endpoints-reference)
 
 ---
 
-## 🏗️ نظرة عامة على البنية
+## 🏗️ Architecture Overview
 
-### البنية التقنية
+### Technical Architecture
 
 ```
 Flutter App (Mobile)
@@ -36,23 +36,23 @@ WooCommerce Plugin
 Payment Gateway (Paymob/Stripe/etc)
 ```
 
-### المكونات الرئيسية
+### Main Components
 
-1. **CartModel**: إدارة السلة محليًا في Flutter
-2. **WooCommerceService**: طبقة التواصل مع API
-3. **PaymentWebview**: WebView لعرض صفحة الدفع
-4. **Order Model**: نموذج بيانات الطلب
+1. **CartModel**: Local cart management in Flutter
+2. **WooCommerceService**: API communication layer
+3. **PaymentWebview**: WebView to display payment page
+4. **Order Model**: Order data model
 
 ---
 
-## 🛒 المرحلة 1: إضافة المنتج للسلة
+## 🛒 Phase 1: Adding Product to Cart
 
-### الملفات المعنية
+### Related Files
 
 - `lib/models/cart/cart_model_woo.dart`
 - `lib/models/cart/mixin/local_mixin.dart`
 
-### الكود الأساسي
+### Core Code
 
 ```dart
 String addProductToCart({
@@ -64,15 +64,15 @@ String addProductToCart({
   isSaveLocal = true,
   Map? options,
 }) {
-  // 1. إنشاء مفتاح فريد للمنتج
+  // 1. Create unique product key
   var key = product.id.toString();
   
-  // إذا كان المنتج متغير (variation)
+  // If product has variation
   if (variation != null) {
     if (variation.id != null) {
       key += '-${variation.id}';
     }
-    // إضافة خصائص الـ variation للمفتاح
+    // Add variation attributes to key
     for (var attribute in variation.attributes) {
       if (attribute.id == null) {
         key += '-${attribute.name!}${attribute.option!}';
@@ -80,34 +80,34 @@ String addProductToCart({
     }
   }
   
-  // 2. حساب الكمية الإجمالية
+  // 2. Calculate total quantity
   var total = !productsInCart.containsKey(key)
       ? quantity
       : productsInCart[key]! + quantity!;
   
-  // 3. التحقق من المخزون
+  // 3. Check stock availability
   var stockQuantity = variation == null 
       ? product.stockQuantity 
       : variation.stockQuantity;
   
-  // 4. التحقق من إدارة المخزون
+  // 4. Check stock management
   if (!product.manageStock) {
     productsInCart[key] = total;
   } else {
-    // التحقق من توفر الكمية
+    // Check quantity availability
     if (total > stockQuantity && !product.backordersAllowed) {
-      return 'الكمية المتاحة: $stockQuantity';
+      return 'Available quantity: $stockQuantity';
     }
     productsInCart[key] = total;
   }
   
-  // 5. حفظ المنتج في السلة
+  // 5. Save product to cart
   item[key] = product;
   if (variation != null) {
     productVariationInCart[key] = variation;
   }
   
-  // 6. حفظ محليًا (Local Storage)
+  // 6. Save locally (Local Storage)
   if (isSaveLocal) {
     saveCartToLocal(
       product: product,
@@ -116,17 +116,17 @@ String addProductToCart({
     );
   }
   
-  // 7. إشعار الواجهة بالتحديث
+  // 7. Notify UI of update
   notifyListeners();
   
-  return ''; // نجاح
+  return ''; // Success
 }
 ```
 
-### التخزين المحلي
+### Local Storage
 
 ```dart
-// حفظ في UserBox (Hive Database)
+// Save to UserBox (Hive Database)
 void saveCartToLocal({Product? product, int? quantity, ProductVariation? variation}) {
   final items = UserBox().productsInCart ?? [];
   items.add({
@@ -138,7 +138,7 @@ void saveCartToLocal({Product? product, int? quantity, ProductVariation? variati
 }
 ```
 
-### بنية البيانات
+### Data Structure
 
 ```dart
 class CartModel {
@@ -154,11 +154,11 @@ class CartModel {
 
 ---
 
-## 🛍️ المرحلة 2: عملية Checkout
+## 🛍️ Phase 2: Checkout Process
 
-### الملف: `lib/frameworks/woocommerce/index.dart`
+### File: `lib/frameworks/woocommerce/index.dart`
 
-### دالة `doCheckout()`
+### `doCheckout()` Function
 
 ```dart
 @override
@@ -170,11 +170,11 @@ Future<void> doCheckout(BuildContext context, {
   final cartModel = Provider.of<CartModel>(context, listen: false);
   final userModel = Provider.of<UserModel>(context, listen: false);
 
-  // إذا كان One Page Checkout مفعل
+  // If One Page Checkout is enabled
   if (kPaymentConfig.enableOnePageCheckout) {
     loading!(true);
     
-    // 1. تحويل السلة إلى JSON
+    // 1. Convert cart to JSON
     var params = Order().toJson(
       cartModel, 
       userModel.user != null ? userModel.user!.id : null, 
@@ -183,7 +183,7 @@ Future<void> doCheckout(BuildContext context, {
     );
     params['token'] = userModel.user != null ? userModel.user!.cookie : null;
     
-    // 2. الحصول على رابط الدفع
+    // 2. Get payment URL
     var url = await Services().api.getCheckoutUrl(
       params, 
       Provider.of<AppModel>(context, listen: false).langCode
@@ -191,7 +191,7 @@ Future<void> doCheckout(BuildContext context, {
     
     loading(false);
 
-    // 3. فتح WebView للدفع
+    // 3. Open WebView for payment
     String? orderNum;
     await FluxNavigate.push(
       MaterialPageRoute(
@@ -205,11 +205,11 @@ Future<void> doCheckout(BuildContext context, {
       forceRootNavigator: true,
     );
     
-    // 4. بعد نجاح الدفع
+    // 4. After successful payment
     if (orderNum != null) {
-      cartModel.clearCart(); // تنظيف السلة
+      cartModel.clearCart(); // Clear cart
       
-      // عرض شاشة النجاح
+      // Show success screen
       if (kPaymentConfig.showWebviewCheckoutSuccessScreen) {
         await Navigator.push(
           context,
@@ -224,28 +224,28 @@ Future<void> doCheckout(BuildContext context, {
     return;
   }
 
-  // إذا لم يكن One Page Checkout
-  success!(); // الانتقال لشاشة Checkout العادية
+  // If not One Page Checkout
+  success!(); // Navigate to regular Checkout screen
 }
 ```
 
 ---
 
-## 💳 المرحلة 3: اختيار طريقة الدفع
+## 💳 Phase 3: Payment Method Selection
 
-### الملف: `lib/screens/checkout/widgets/payment_methods.dart`
+### File: `lib/screens/checkout/widgets/payment_methods.dart`
 
-### دالة `placeOrder()`
+### `placeOrder()` Function
 
 ```dart
 void placeOrder(PaymentMethodModel paymentMethodModel, CartModel cartModel) {
-  // 1. تعيين طريقة الدفع
+  // 1. Set payment method
   final paymentMethod = paymentMethodModel.paymentMethods
       .firstWhere((item) => item.id == selectedId);
   
   cartModel.setPaymentMethod(paymentMethod);
   
-  // 2. استدعاء placeOrder من Framework
+  // 2. Call placeOrder from Framework
   Services().widget.placeOrder(
     context,
     cartModel: cartModel,
@@ -253,7 +253,7 @@ void placeOrder(PaymentMethodModel paymentMethodModel, CartModel cartModel) {
     paymentMethod: paymentMethod,
     success: (Order? order) async {
       if (order != null) {
-        // معالجة المنتجات المحجوزة (Bookings)
+        // Handle booking products
         for (var item in order.lineItems) {
           var product = cartModel.getProductById(item.productId!);
           if (product?.bookingInfo != null) {
@@ -277,42 +277,42 @@ void placeOrder(PaymentMethodModel paymentMethodModel, CartModel cartModel) {
 }
 ```
 
-### أنواع طرق الدفع
+### Payment Method Types
 
 ```dart
-// 1. الدفع عند الاستلام (COD)
+// 1. Cash on Delivery (COD)
 if (paymentMethod.id == 'cod') {
   createOrder(context, cod: true, ...);
   return;
 }
 
-// 2. المحفظة الإلكترونية (Wallet)
+// 2. Wallet Payment
 if (paymentMethod.id == 'wallet') {
   createOrder(context, cod: true, ...);
-  // معالجة الدفع من المحفظة
+  // Process wallet payment
   Provider.of<WalletModel>(context, listen: false)
       .processPayment(order.id!, user.cookie!);
   return;
 }
 
-// 3. التحويل البنكي (BACS)
+// 3. Bank Transfer (BACS)
 if (paymentMethod.id == 'bacs') {
   createOrder(context, bacs: true, ...);
   return;
 }
 
-// 4. طرق الدفع الأخرى (Paymob, Stripe, etc)
-// يتم فتح WebView
+// 4. Other payment methods (Paymob, Stripe, etc)
+// Open WebView
 makePaymentWebview(context, params, ...);
 ```
 
 ---
 
-## 📦 المرحلة 4: إنشاء الطلب
+## 📦 Phase 4: Order Creation
 
-### الملف: `lib/frameworks/woocommerce/index.dart`
+### File: `lib/frameworks/woocommerce/index.dart`
 
-### دالة `createOrder()`
+### `createOrder()` Function
 
 ```dart
 @override
@@ -329,7 +329,7 @@ Future<void> createOrder(BuildContext context, {
   final userModel = Provider.of<UserModel>(context, listen: false);
 
   try {
-    // 1. استدعاء API لإنشاء الطلب
+    // 1. Call API to create order
     final order = await Services().api.createOrder(
       cartModel: cartModel,
       user: userModel,
@@ -337,7 +337,7 @@ Future<void> createOrder(BuildContext context, {
       transactionId: transactionId
     )!;
 
-    // 2. تحديث حالة الطلب حسب طريقة الدفع
+    // 2. Update order status based on payment method
     if (bacs) {
       await Services().api.updateOrder(
         order.id,
@@ -354,7 +354,7 @@ Future<void> createOrder(BuildContext context, {
       );
     }
     
-    // 3. حفظ الطلب محليًا للضيوف
+    // 3. Save order locally for guests
     if (!isLoggedIn) {
       var items = UserBox().orders;
       if (items.isNotEmpty) {
@@ -374,9 +374,9 @@ Future<void> createOrder(BuildContext context, {
 }
 ```
 
-### الملف: `lib/frameworks/woocommerce/services/woo_commerce.dart`
+### File: `lib/frameworks/woocommerce/services/woo_commerce.dart`
 
-### دالة `createOrder()` - API Call
+### `createOrder()` - API Call
 
 ```dart
 @override
@@ -387,7 +387,7 @@ Future<Order> createOrder({
   String? transactionId
 }) async {
   try {
-    // 1. تحويل CartModel إلى JSON
+    // 1. Convert CartModel to JSON
     final params = Order()
         .toJson(cartModel!, user!.user != null ? user.user!.id : null, paid);
     
@@ -397,7 +397,7 @@ Future<Order> createOrder({
     
     print('params $params');
 
-    // 2. إرسال Request
+    // 2. Send Request
     final response = await httpPost(
       '$domain/wp-json/api/flutter_order/create'.toUri()!,
       body: convert.jsonEncode(params),
@@ -407,12 +407,12 @@ Future<Order> createOrder({
       }
     );
     
-    // 3. معالجة الرد
+    // 3. Process response
     var body = convert.jsonDecode(response.body);
     checkExpiredCookie(response);
     
     if (response.statusCode == 201 && body['message'] == null) {
-      // معالجة خاصية الشحن
+      // Handle shipping
       if (cartModel.shippingMethod == null &&
           kPaymentConfig.enableShipping &&
           body['shipping_lines'].length > 0) {
@@ -420,7 +420,7 @@ Future<Order> createOrder({
       }
       return Order.fromJson(body);
     } else {
-      // معالجة الأخطاء
+      // Handle errors
       if (body['data']?['params'] is Map &&
           body['data']?['params'].isNotEmpty) {
         throw Exception(body['data']?['params'].values.join(' '));
@@ -433,7 +433,7 @@ Future<Order> createOrder({
 }
 ```
 
-### بنية JSON المرسلة
+### JSON Structure Sent
 
 ```json
 {
@@ -452,35 +452,35 @@ Future<Order> createOrder({
   "payment_method": "paymob",
   "payment_method_title": "Paymob",
   "billing": {
-    "first_name": "أحمد",
-    "last_name": "محمد",
-    "address_1": "الرياض",
-    "city": "الرياض",
-    "state": "الرياض",
+    "first_name": "John",
+    "last_name": "Doe",
+    "address_1": "Riyadh",
+    "city": "Riyadh",
+    "state": "Riyadh",
     "postcode": "12345",
     "country": "SA",
-    "email": "ahmed@example.com",
+    "email": "john@example.com",
     "phone": "+966501234567"
   },
   "shipping": {
-    "first_name": "أحمد",
-    "last_name": "محمد",
-    "address_1": "الرياض",
-    "city": "الرياض",
-    "state": "الرياض",
+    "first_name": "John",
+    "last_name": "Doe",
+    "address_1": "Riyadh",
+    "city": "Riyadh",
+    "state": "Riyadh",
     "postcode": "12345",
     "country": "SA"
   },
   "shipping_lines": [
     {
       "method_id": "flat_rate",
-      "method_title": "الشحن السريع",
+      "method_title": "Fast Shipping",
       "total": "25.00"
     }
   ],
   "fee_lines": [],
   "coupon_lines": [],
-  "customer_note": "ملاحظات العميل"
+  "customer_note": "Customer notes"
 }
 ```
 
@@ -506,11 +506,11 @@ Response (201 Created):
 
 ---
 
-## 🔗 المرحلة 5: الحصول على رابط الدفع
+## 🔗 Phase 5: Getting Payment URL
 
-### الملف: `lib/frameworks/woocommerce/services/woo_commerce.dart`
+### File: `lib/frameworks/woocommerce/services/woo_commerce.dart`
 
-### دالة `getCheckoutUrl()`
+### `getCheckoutUrl()` Function
 
 ```dart
 @override
@@ -519,12 +519,12 @@ Future<String> getCheckoutUrl(
   String? lang
 ) async {
   try {
-    // 1. تحويل params إلى Base64
+    // 1. Convert params to Base64
     var str = convert.jsonEncode(params);
     var bytes = convert.utf8.encode(str);
     var base64Str = convert.base64.encode(bytes);
 
-    // 2. إرسال Request
+    // 2. Send Request
     final response = await httpPost(
       '$domain/wp-json/api/flutter_user/checkout'.toUri()!,
       body: convert.jsonEncode({
@@ -536,9 +536,9 @@ Future<String> getCheckoutUrl(
     var body = convert.jsonDecode(response.body);
     checkExpiredCookie(response);
 
-    // 3. معالجة الرد
+    // 3. Process response
     if (response.statusCode == 200) {
-      // الحالة 1: إذا كان الرد Map ويحتوي على payment_url
+      // Case 1: If response is Map and contains payment_url
       if (body is Map<String, dynamic>) {
         final paymentUrl = body['payment_url'] ??
             body['redirect_url'] ??
@@ -546,19 +546,19 @@ Future<String> getCheckoutUrl(
             body['checkout_url'];
         
         if (paymentUrl != null && paymentUrl is String) {
-          // رابط Paymob مباشر
+          // Direct Paymob URL
           return paymentUrl;
         }
       }
 
-      // الحالة 2: إذا كان الرد String (كود)
+      // Case 2: If response is String (code)
       if (body is String) {
-        // إذا كان رابط Paymob مباشر
+        // If it's a direct Paymob URL
         if (body.contains('paymob.com') || body.contains('unifiedcheckout')) {
           return body;
         }
 
-        // بناء رابط Checkout
+        // Build checkout URL
         final webParam = UniversalPlatform.isWeb ? '&platform=web' : '';
         
         if (kPaymentConfig.enableOnePageCheckout ||
@@ -581,7 +581,7 @@ Future<String> getCheckoutUrl(
         }
       }
       
-      // خطأ
+      // Error
       var message = body is Map ? body['message'] : body.toString();
       throw Exception(message ?? S.current.canNotSaveOrder);
     } else {
@@ -606,13 +606,13 @@ Request Body:
 }
 
 Response (200 OK):
-// الحالة 1: رابط Paymob مباشر
+// Case 1: Direct Paymob URL
 "https://accept.paymob.com/api/acceptance/iframes/123456?payment_token=abc123"
 
-// الحالة 2: كود للتحقق
+// Case 2: Verification code
 "ABC123XYZ"
 
-// الحالة 3: JSON مع payment_url
+// Case 3: JSON with payment_url
 {
   "payment_url": "https://accept.paymob.com/api/acceptance/iframes/123456?payment_token=abc123",
   "order_id": 12345
@@ -621,33 +621,33 @@ Response (200 OK):
 
 ---
 
-## 🌐 المرحلة 6: WebView والدفع
+## 🌐 Phase 6: WebView and Payment
 
-### ما هو WebView؟
+### What is WebView?
 
-**WebView** هو مكون في Flutter يعرض صفحات الويب داخل التطبيق. يعمل كـ browser مصغر داخل التطبيق.
+**WebView** is a Flutter component that displays web pages inside the app. It works as a mini browser within the application.
 
-### الملف: `lib/screens/checkout/payment_webview_screen.dart`
+### File: `lib/screens/checkout/payment_webview_screen.dart`
 
-### بنية PaymentWebview
+### PaymentWebview Structure
 
 ```dart
 class PaymentWebview extends StatefulWidget {
-  final String? url;           // رابط الدفع
-  final Function? onFinish;     // callback عند النجاح
-  final Function? onClose;      // callback عند الإغلاق
-  final String? token;          // token المستخدم
+  final String? url;           // Payment URL
+  final Function? onFinish;    // Callback on success
+  final Function? onClose;     // Callback on close
+  final String? token;         // User token
 }
 ```
 
-### دالة `build()`
+### `build()` Function
 
 ```dart
 @override
 Widget build(BuildContext context) {
   return Scaffold(
     appBar: AppBar(
-      title: Text('الدفع'),
+      title: Text('Payment'),
       leading: IconButton(
         icon: Icon(Icons.close),
         onPressed: () {
@@ -669,10 +669,10 @@ Widget build(BuildContext context) {
         _webViewController = controller;
       },
       navigationDelegate: (NavigationRequest request) {
-        // مراقبة تغييرات URL
+        // Monitor URL changes
         handleUrlChanged(request.url);
         
-        // السماح بالتنقل
+        // Allow navigation
         return NavigationDecision.navigate;
       },
     ),
@@ -680,14 +680,14 @@ Widget build(BuildContext context) {
 }
 ```
 
-### كيف يعمل WebView في Flutter؟
+### How WebView Works in Flutter?
 
-1. **WebView Widget**: يعرض صفحة HTML داخل التطبيق
-2. **NavigationDelegate**: يراقب تغييرات URL
-3. **JavaScript**: يمكن تفعيل JavaScript للتفاعل مع الصفحة
-4. **Cookies**: يحتفظ بـ cookies الجلسة
+1. **WebView Widget**: Displays HTML page inside the app
+2. **NavigationDelegate**: Monitors URL changes
+3. **JavaScript**: Can enable JavaScript for page interaction
+4. **Cookies**: Maintains session cookies
 
-### دالة `makePaymentWebview()`
+### `makePaymentWebview()` Function
 
 ```dart
 Future<void> makePaymentWebview(
@@ -700,7 +700,7 @@ Future<void> makePaymentWebview(
   try {
     onLoading!(true);
 
-    // 1. الحصول على رابط الدفع
+    // 1. Get payment URL
     var url = await Services().api.getCheckoutUrl(
       params, 
       Provider.of<AppModel>(context, listen: false).langCode
@@ -709,14 +709,14 @@ Future<void> makePaymentWebview(
     print('url is $url');
     onLoading(false);
     
-    // 2. فتح WebView
+    // 2. Open WebView
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => PaymentWebview(
           url: url,
           onFinish: (number) {
-            // 3. عند النجاح، إنشاء Order object
+            // 3. On success, create Order object
             success!(number != null ? Order(number: number) : null);
           }
         )
@@ -731,11 +731,11 @@ Future<void> makePaymentWebview(
 
 ---
 
-## ✅ المرحلة 7: اكتشاف نجاح الدفع
+## ✅ Phase 7: Payment Success Detection
 
-### الملف: `lib/screens/checkout/payment_webview_screen.dart`
+### File: `lib/screens/checkout/payment_webview_screen.dart`
 
-### دالة `handleUrlChanged()`
+### `handleUrlChanged()` Function
 
 ```dart
 void handleUrlChanged(String url) {
@@ -749,7 +749,7 @@ void handleUrlChanged(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null) return;
 
-  // التحقق من العودة للموقع
+  // Check if back on site
   final currentDomain = uri.host.toLowerCase();
   final domainHost = domain.isNotEmpty
       ? domain.split('://').last.split('/').first.toLowerCase()
@@ -773,14 +773,14 @@ void handleUrlChanged(String url) {
       uri.queryParameters.containsKey('wc-api') &&
       uri.queryParameters['wc-api'] == 'paymob_callback') {
     
-    // استخراج order ID
+    // Extract order ID
     orderId = uri.queryParameters['order_id'] ??
         uri.queryParameters['orderId'] ??
         uri.queryParameters['order'] ??
         uri.queryParameters['merchant_order_id'] ??
         '0';
 
-    // التحقق من النجاح
+    // Check success
     final isSuccess = uri.queryParameters['success'] == 'true' ||
         uri.queryParameters['status'] == 'success' ||
         uri.queryParameters['result'] == 'SUCCESS' ||
@@ -794,7 +794,7 @@ void handleUrlChanged(String url) {
     }
   }
 
-  // 3. العودة للموقع مع success parameters
+  // 3. Back on site with success parameters
   if (isBackOnSite && uri != null) {
     final hasSuccessParam = uri.queryParameters.containsKey('success') ||
         uri.queryParameters.containsKey('status') ||
@@ -819,12 +819,12 @@ void handleUrlChanged(String url) {
 }
 ```
 
-### دالة `_completePayment()`
+### `_completePayment()` Function
 
 ```dart
 void _completePayment() {
   if (_hasProcessedSuccess) {
-    return; // تم المعالجة مسبقًا
+    return; // Already processed
   }
 
   if (orderId == null || orderId!.isEmpty) {
@@ -837,10 +837,10 @@ void _completePayment() {
   print('[PaymentWebview] ✅✅✅ PAYMENT COMPLETED SUCCESSFULLY! ✅✅✅');
   print('[PaymentWebview] Order ID: $orderId');
 
-  // استدعاء callback
+  // Call callback
   widget.onFinish?.call(orderId);
 
-  // إغلاق WebView
+  // Close WebView
   if (kPaymentConfig.showWebviewCheckoutSuccessScreen) {
     if (mounted) {
       Navigator.of(context).pop();
@@ -849,7 +849,7 @@ void _completePayment() {
 }
 ```
 
-### أنماط URL للنجاح
+### Success URL Patterns
 
 ```
 1. WooCommerce:
@@ -863,26 +863,26 @@ void _completePayment() {
 
 4. Paymob Direct:
    https://accept.paymob.com/api/acceptance/iframes/123456?payment_token=abc123
-   → ثم redirect إلى:
+   → Then redirect to:
    https://example.com/?wc-api=paymob_callback&order_id=12345&success=true
 ```
 
 ---
 
-## 🔧 إضافة طريقة دفع جديدة (Paymob مثال)
+## 🔧 Adding New Payment Method (Paymob Example)
 
-### الخطوة 1: إضافة Payment Method في Backend (WordPress)
+### Step 1: Add Payment Method in Backend (WordPress)
 
-#### ملف WordPress Plugin
+#### WordPress Plugin File
 
 ```php
 <?php
 /**
  * Plugin Name: Paymob Payment Gateway
- * Description: طريقة دفع Paymob للتطبيق
+ * Description: Paymob payment method for the app
  */
 
-// إضافة Payment Gateway
+// Add Payment Gateway
 add_filter('woocommerce_payment_gateways', 'add_paymob_gateway');
 
 function add_paymob_gateway($gateways) {
@@ -890,13 +890,13 @@ function add_paymob_gateway($gateways) {
     return $gateways;
 }
 
-// تعريف Payment Gateway Class
+// Define Payment Gateway Class
 class WC_Paymob_Gateway extends WC_Payment_Gateway {
     
     public function __construct() {
         $this->id = 'paymob';
         $this->method_title = 'Paymob';
-        $this->method_description = 'طريقة دفع Paymob';
+        $this->method_description = 'Paymob payment method';
         $this->has_fields = false;
         
         // Load settings
@@ -920,13 +920,13 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
     public function init_form_fields() {
         $this->form_fields = array(
             'enabled' => array(
-                'title' => 'تفعيل',
+                'title' => 'Enable',
                 'type' => 'checkbox',
-                'label' => 'تفعيل طريقة دفع Paymob',
+                'label' => 'Enable Paymob payment method',
                 'default' => 'no'
             ),
             'title' => array(
-                'title' => 'العنوان',
+                'title' => 'Title',
                 'type' => 'text',
                 'default' => 'Paymob'
             ),
@@ -948,23 +948,23 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
     public function process_payment($order_id) {
         $order = wc_get_order($order_id);
         
-        // 1. الحصول على Payment Token من Paymob
+        // 1. Get Payment Token from Paymob
         $payment_token = $this->get_payment_token($order);
         
         if (!$payment_token) {
-            wc_add_notice('خطأ في الحصول على رمز الدفع', 'error');
+            wc_add_notice('Error getting payment token', 'error');
             return array('result' => 'fail');
         }
         
-        // 2. بناء رابط الدفع
+        // 2. Build payment URL
         $payment_url = "https://accept.paymob.com/api/acceptance/iframes/" . 
                       $this->integration_id . 
                       "?payment_token=" . $payment_token;
         
-        // 3. حفظ payment_token في Order Meta
+        // 3. Save payment_token in Order Meta
         update_post_meta($order_id, '_paymob_payment_token', $payment_token);
         
-        // 4. إرجاع رابط الدفع
+        // 4. Return payment URL
         return array(
             'result' => 'success',
             'redirect' => $payment_url
@@ -972,7 +972,7 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
     }
     
     private function get_payment_token($order) {
-        // 1. الحصول على Auth Token
+        // 1. Get Auth Token
         $auth_response = wp_remote_post('https://accept.paymob.com/api/auth/tokens', array(
             'body' => json_encode(array(
                 'api_key' => $this->api_key
@@ -989,7 +989,7 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
             return false;
         }
         
-        // 2. إنشاء Order في Paymob
+        // 2. Create Order in Paymob
         $order_response = wp_remote_post('https://accept.paymob.com/api/ecommerce/orders', array(
             'body' => json_encode(array(
                 'auth_token' => $auth_token,
@@ -1011,7 +1011,7 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
             return false;
         }
         
-        // 3. الحصول على Payment Key
+        // 3. Get Payment Key
         $payment_key_response = wp_remote_post('https://accept.paymob.com/api/acceptance/payment_keys', array(
             'body' => json_encode(array(
                 'auth_token' => $auth_token,
@@ -1046,7 +1046,7 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
     }
     
     public function handle_callback() {
-        // التحقق من HMAC
+        // Verify HMAC
         $hmac = $_GET['hmac'] ?? '';
         $order_id = $_GET['order_id'] ?? 0;
         $success = $_GET['success'] ?? 'false';
@@ -1057,7 +1057,7 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
             wp_die('Order not found');
         }
         
-        // التحقق من HMAC
+        // Verify HMAC
         $calculated_hmac = hash_hmac('sha512', 
             $order_id . $success, 
             $this->hmac_secret
@@ -1067,13 +1067,13 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
             wp_die('Invalid HMAC');
         }
         
-        // تحديث حالة الطلب
+        // Update order status
         if ($success === 'true') {
             $order->payment_complete();
-            $order->add_order_note('تم الدفع بنجاح عبر Paymob');
+            $order->add_order_note('Payment successful via Paymob');
             wc_reduce_stock_levels($order_id);
         } else {
-            $order->update_status('failed', 'فشل الدفع عبر Paymob');
+            $order->update_status('failed', 'Payment failed via Paymob');
         }
         
         // Redirect
@@ -1083,9 +1083,9 @@ class WC_Paymob_Gateway extends WC_Payment_Gateway {
 }
 ```
 
-### الخطوة 2: تعديل API Endpoint في WordPress
+### Step 2: Modify API Endpoint in WordPress
 
-#### ملف: `wp-content/plugins/flutter-woo/api/flutter_user/checkout.php`
+#### File: `wp-content/plugins/flutter-woo/api/flutter_user/checkout.php`
 
 ```php
 <?php
@@ -1106,10 +1106,10 @@ function flutter_checkout($request) {
     $order_data = base64_decode($params['order']);
     $order_json = json_decode($order_data, true);
     
-    // إنشاء Order في WooCommerce
+    // Create Order in WooCommerce
     $order = wc_create_order();
     
-    // إضافة المنتجات
+    // Add products
     foreach ($order_json['line_items'] as $item) {
         $order->add_product(
             wc_get_product($item['product_id']),
@@ -1117,7 +1117,7 @@ function flutter_checkout($request) {
         );
     }
     
-    // إضافة العنوان
+    // Add address
     if (isset($order_json['billing'])) {
         $order->set_billing_address_1($order_json['billing']['address_1']);
         $order->set_billing_city($order_json['billing']['city']);
@@ -1126,15 +1126,15 @@ function flutter_checkout($request) {
         $order->set_billing_phone($order_json['billing']['phone']);
     }
     
-    // تعيين طريقة الدفع
+    // Set payment method
     $payment_method = $order_json['payment_method'] ?? 'paymob';
     $order->set_payment_method($payment_method);
     $order->set_payment_method_title($order_json['payment_method_title'] ?? 'Paymob');
     
-    // حفظ الطلب
+    // Save order
     $order->save();
     
-    // إذا كانت طريقة الدفع Paymob
+    // If payment method is Paymob
     if ($payment_method === 'paymob') {
         $gateway = new WC_Paymob_Gateway();
         $result = $gateway->process_payment($order->get_id());
@@ -1147,24 +1147,24 @@ function flutter_checkout($request) {
         }
     }
     
-    // للطرق الأخرى، إرجاع كود
+    // For other methods, return code
     return generate_checkout_code($order->get_id());
 }
 
 function generate_checkout_code($order_id) {
-    // إنشاء كود فريد
+    // Create unique code
     $code = wp_generate_password(32, false);
     
-    // حفظ الكود في Transient
+    // Save code in Transient
     set_transient('checkout_code_' . $code, $order_id, 3600);
     
     return $code;
 }
 ```
 
-### الخطوة 3: إضافة Payment Method في Flutter
+### Step 3: Add Payment Method in Flutter
 
-#### ملف: `lib/frameworks/woocommerce/index.dart`
+#### File: `lib/frameworks/woocommerce/index.dart`
 
 ```dart
 @override
@@ -1180,7 +1180,7 @@ void placeOrder(context, {
 
   final user = Provider.of<UserModel>(context, listen: false).user;
 
-  // إضافة حالة Paymob
+  // Add Paymob case
   if (paymentMethod!.id == 'paymob') {
     var params = Order().toJson(cartModel!, user?.id, true, context: context);
     params['token'] = user?.cookie;
@@ -1188,20 +1188,20 @@ void placeOrder(context, {
     return;
   }
 
-  // باقي الطرق...
+  // Other methods...
 }
 ```
 
-### الخطوة 4: تحديث Payment Methods Widget
+### Step 4: Update Payment Methods Widget
 
-#### ملف: `lib/screens/checkout/widgets/payment_methods.dart`
+#### File: `lib/screens/checkout/widgets/payment_methods.dart`
 
 ```dart
 void placeOrder(PaymentMethodModel paymentMethodModel, CartModel cartModel) {
   final paymentMethod = paymentMethodModel.paymentMethods
       .firstWhere((item) => item.id == selectedId);
   
-  // إضافة معالجة Paymob
+  // Add Paymob handling
   if (paymentMethod.id == 'paymob') {
     Services().widget.placeOrder(
       context,
@@ -1226,15 +1226,15 @@ void placeOrder(PaymentMethodModel paymentMethodModel, CartModel cartModel) {
     return;
   }
   
-  // باقي الطرق...
+  // Other methods...
 }
 ```
 
 ---
 
-## 📡 API Endpoints المرجعية
+## 📡 API Endpoints Reference
 
-### 1. إنشاء الطلب
+### 1. Create Order
 
 ```
 POST /wp-json/api/flutter_order/create
@@ -1261,7 +1261,7 @@ Response (201 Created):
 }
 ```
 
-### 2. الحصول على رابط الدفع
+### 2. Get Payment URL
 
 ```
 POST /wp-json/api/flutter_user/checkout
@@ -1273,20 +1273,20 @@ Request Body:
 }
 
 Response (200 OK):
-// الحالة 1: رابط مباشر
+// Case 1: Direct URL
 "https://accept.paymob.com/api/acceptance/iframes/123456?payment_token=abc123"
 
-// الحالة 2: JSON
+// Case 2: JSON
 {
   "payment_url": "https://accept.paymob.com/api/acceptance/iframes/123456?payment_token=abc123",
   "order_id": 12345
 }
 
-// الحالة 3: كود
+// Case 3: Code
 "ABC123XYZ"
 ```
 
-### 3. تحديث حالة الطلب
+### 3. Update Order Status
 
 ```
 POST /wp-json/api/flutter_order/update/{order_id}
@@ -1316,12 +1316,12 @@ Redirect to: /checkout/order-received/12345/
 
 ---
 
-## 🔐 الأمان والتحقق
+## 🔐 Security and Verification
 
 ### 1. Cookie Authentication
 
 ```dart
-// إرسال Cookie في Header
+// Send Cookie in Header
 headers: {
   'User-Cookie': user.cookie!,
   'Content-Type': 'application/json'
@@ -1340,7 +1340,7 @@ if ($hmac !== $_GET['hmac']) {
 ### 3. Base64 Encoding
 
 ```dart
-// تشفير بيانات الطلب
+// Encode order data
 var str = convert.jsonEncode(params);
 var bytes = convert.utf8.encode(str);
 var base64Str = convert.base64.encode(bytes);
@@ -1348,24 +1348,28 @@ var base64Str = convert.base64.encode(bytes);
 
 ---
 
-## 📝 ملاحظات مهمة
+## 📝 Important Notes
 
-1. **WebView Timeout**: يتم تعيين timeout 10 دقائق لمنع التحميل اللانهائي
-2. **Duplicate Processing**: يتم التحقق من `_hasProcessedSuccess` لمنع المعالجة المكررة
-3. **Error Handling**: جميع الـ API calls محاطة بـ try-catch
-4. **Local Storage**: يتم حفظ السلة والطلبات محليًا للضيوف
-5. **State Management**: استخدام Provider لإدارة الحالة
+1. **WebView Timeout**: 10-minute timeout is set to prevent infinite loading
+2. **Duplicate Processing**: `_hasProcessedSuccess` check prevents duplicate processing
+3. **Error Handling**: All API calls are wrapped in try-catch
+4. **Local Storage**: Cart and orders are saved locally for guests
+5. **State Management**: Provider is used for state management
+
+---
+
+## 🎯 Summary
+
+1. **Cart**: Local storage in Flutter + Hive
+2. **Checkout**: Convert cart to JSON and send to API
+3. **Create Order**: POST to `/flutter_order/create`
+4. **Payment URL**: POST to `/flutter_user/checkout`
+5. **WebView**: Display payment page
+6. **Success Detection**: Monitor URL changes
+7. **Complete Payment**: Clear cart and show success
 
 ---
 
-## 🎯 الخلاصة
-
-1. **السلة**: حفظ محلي في Flutter + Hive
-2. **Checkout**: تحويل السلة إلى JSON وإرسالها للـ API
-3. **إنشاء الطلب**: POST إلى `/flutter_order/create`
-4. **رابط الدفع**: POST إلى `/flutter_user/checkout`
-5. **WebView**: عرض صفحة الدفع
-6. **اكتشاف النجاح**: مراقبة URL changes
-7. **إكمال الدفع**: تنظيف السلة وعرض النجاح
-
----
+**Created**: 2024  
+**Version**: 1.0  
+**Developer**: Albustan E-Commerce Team
